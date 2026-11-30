@@ -207,7 +207,7 @@ function situationOptions() {
   let list = MENU.filter(m => m.age === g.menu);
   if (p === "t") list = list.filter(m => m.cat === st.need);
   if (p === "a") { list = list.filter(m => m.cat === st.need); if (st.need === REPRO) list = list.filter(m => subjectMatch(m)); }
-  return list.filter(m => whenOk(m));
+  return list.filter(m => whenOk(m) && genderOk(m.label + ' ' + (m.sub || '')));
 }
 function subjectMatch(m) {
   if (st.subject === "PREG") return /Planificare|Trimestrul|Alăptare/.test(m.sub);
@@ -222,9 +222,24 @@ function whenOk(m) {
   if (/Menstruație · pentru adolescentă/.test(w) && prof() === "t") return st.mens === "Da";
   return true;
 }
+/* filtrul pe gen: nu aratam unui barbat intrebari sau variante despre menstruatie, sarcina, san,
+   si nici unei femei variante despre prostata sau erectie */
+const FEM = /\bmenstrua|\bsarcin|însărcinat|alăpt|\bsân\b|\bsânul|\bmamelon|\buter\b|\bovar|SOPK|menopauz|anticoncep|vagin|\bbufeu/i;
+const MASC = /prostat|erecți|testicul|\burolog/i;
+const MALE_TEXT = { "Menstruații neregulate sau acnee apărute recent": "Acnee apărută recent" };
+function genderOk(text) {
+  if (prof() === "c" || !st.gender) return true;
+  if (st.gender === "M" && FEM.test(text)) return false;
+  if (st.gender === "F" && MASC.test(text)) return false;
+  return true;
+}
+const GENDERED = new Set(["S26", "S27", "S28", "S29", "S30", "S31", "S32", "S33", "S34"]); // deja filtrate prin meniu
 function questionsFor(code) {
   const s = SIT[code]; if (!s) return [];
-  return s.q.filter(q => q.p === prof()).map((q, i) => ({ ...q, id: `${code}:${i}` }));
+  if (GENDERED.has(code)) return s.q.map((q, i) => ({ ...q, id: `${code}:${i}` })).filter(q => q.p === prof());
+  return s.q.map((q, i) => ({ ...q, id: `${code}:${i}` }))
+    .filter(q => q.p === prof() && genderOk(q.q))
+    .map(q => ({ ...q, opts: q.opts.map(o => st.gender === "M" && MALE_TEXT[o] ? MALE_TEXT[o] : o).filter(o => genderOk(o)) }));
 }
 function needs06() {
   const s = SIT[st.sit]; if (!s || !s.ask06 || prof() !== "a" || st.gender !== "F") return false;
